@@ -7,6 +7,7 @@ app.secret_key = "supersecret123"
 
 used_addition_problems = set()
 used_subtraction_problems = set()
+used_multiplication_problems = set()
 
 
 def generate_addition_problem():
@@ -36,6 +37,20 @@ def generate_subtraction_problem():
         if problem not in used_subtraction_problems:
             used_subtraction_problems.add(problem)
             return a, b, a - b
+
+
+def generate_multiplication_problem():
+    # factors 2-9 give 64 combinations; reset before running out
+    if len(used_multiplication_problems) >= 60:
+        used_multiplication_problems.clear()
+
+    while True:
+        a = random.randint(2, 9)
+        b = random.randint(2, 9)
+        problem = (a, b)
+        if problem not in used_multiplication_problems:
+            used_multiplication_problems.add(problem)
+            return a, b, a * b
 
 
 @app.route('/')
@@ -182,6 +197,52 @@ def subtraction_with_grade():
         a=session["a"],
         b=session["b"],
         operator="-",
+        correct_answer=session["correct_answer"],
+        correct_counter = session["correct"],
+        message=message,
+        counter=session["count"] + 1
+    )
+
+@app.route('/multiplication_with_grade', methods=['GET', 'POST'])
+def multiplication_with_grade():
+    if "count" not in session:
+        session["count"] = 0
+        session["correct"] = 0
+
+    if session["count"] >= 20:
+        return redirect(url_for("grade_page", mode="multiplication"))
+
+    if request.method == 'GET':
+        a, b, correct = generate_multiplication_problem()
+        session["a"] = a
+        session["b"] = b
+        session["correct_answer"] = correct
+        message = ""
+    else:
+        try:
+            session["a"] = int(request.form['a'])
+            session["b"] = int(request.form['b'])
+            session["correct_answer"] = int(request.form['correct_answer'])
+            user_answer = request.form.get("answer")
+
+            if user_answer and user_answer.strip():
+                if int(user_answer) == session["correct_answer"]:
+                    message = "ТАЧАН ОДГОВОР! 😊"
+                    session["correct"] += 1
+                else:
+                    message = "НЕТАЧАН ОДГОВОР! ❌"
+            else:
+                message = "МОЛИМ ВАС УНЕСИТЕ БРОЈ."
+        except ValueError:
+            message = "ПОГРЕШАН УНОС. УНЕСИТЕ БРОЈ."
+
+        session["count"] += 1
+
+    return render_template(
+        "math_with_grade.html",
+        a=session["a"],
+        b=session["b"],
+        operator="·",
         correct_answer=session["correct_answer"],
         correct_counter = session["correct"],
         message=message,
